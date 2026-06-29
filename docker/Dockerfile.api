@@ -1,0 +1,37 @@
+# Multi-stage build for the Pricing Service (API + integrated scheduler)
+# Stage 1: Build
+FROM golang:1.24-alpine AS builder
+
+WORKDIR /build
+
+# Copy go mod files
+COPY go.mod go.sum ./
+
+# Download dependencies
+RUN go mod download
+
+# Copy source code
+COPY . .
+
+# Build the binary
+RUN CGO_ENABLED=0 GOOS=linux go build \
+  -ldflags="-w -s" \
+  -o api \
+  ./cmd/api
+
+# Stage 2: Runtime (distroless)
+FROM gcr.io/distroless/base-debian12:nonroot
+
+WORKDIR /
+
+# Copy only the binary from builder
+COPY --from=builder /build/api /api
+
+# Non-root user is built into distroless
+USER nonroot
+
+# Expose API port
+EXPOSE 9090
+
+# Run the service (includes integrated scheduler)
+ENTRYPOINT ["/api"]

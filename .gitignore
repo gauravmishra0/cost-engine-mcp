@@ -1,0 +1,39 @@
+# Binaries
+*.out
+*.exe
+*.dll
+*.so
+*.dylib
+
+# Directories
+bin/
+dist/
+vendor/
+.env
+.env.local
+*.log
+/tmp/
+logs/
+.cache/
+temp/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Docker volumes
+postgres_data/
+
+# Database
+*.db
+*.sqlite
+
+# Go
+go.work
+go.work.sum

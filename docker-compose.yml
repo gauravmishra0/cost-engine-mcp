@@ -1,0 +1,46 @@
+services:
+  # Cost Engine API - Multi-cloud pricing ingestion and cost resolution
+  pricing-api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    image: cost-engine:local
+    container_name: cost-engine-api
+    environment:
+      # Database configuration
+      - DB_HOST=host.docker.internal
+      - DB_PORT=5432
+      - DB_USER=${DB_USER:-postgres}
+      - DB_PASSWORD=${DB_PASSWORD}
+      - DB_NAME=${DB_NAME:-pricing}
+      - DB_SSL_MODE=disable
+      
+      # API configuration
+      - API_PORT=9090
+      - LOG_LEVEL=${LOG_LEVEL:-info}
+      
+      # GCP API Key (required for GCP pricing sync)
+      - GCP_API_KEY=${GCP_API_KEY}
+      
+      # Batch processing
+      - INGEST_BATCH_SIZE=2000
+      
+      # Automated sync (optional - enable cron scheduler)
+      - SYNC_ENABLED=${SYNC_ENABLED:-false}
+      - SYNC_SCHEDULE=${SYNC_SCHEDULE:-@daily}
+      - AWS_REGIONS=${AWS_REGIONS:-us-east-1}
+      - AZURE_REGIONS=${AZURE_REGIONS:-eastus}
+      - GCP_REGIONS=${GCP_REGIONS:-us-central1}
+    ports:
+      - "9090:9090"
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:9090/v1/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+
+networks:
+  default:
+    name: cost-engine

@@ -1,0 +1,614 @@
+basePath: /v1
+definitions:
+  handlers.AWSSyncRequest:
+    properties:
+      regions:
+        items:
+          type: string
+        type: array
+    type: object
+  handlers.AzureSyncRequest:
+    properties:
+      regions:
+        items:
+          type: string
+        type: array
+    type: object
+  handlers.BatchError:
+    properties:
+      error:
+        description: Error code (e.g., "no_price_found")
+        type: string
+      index:
+        description: Index in the original requests array
+        type: integer
+      message:
+        description: Human-readable error message
+        type: string
+    type: object
+  handlers.BatchResolveRequest:
+    properties:
+      requests:
+        description: Must contain at least one request
+        items:
+          $ref: '#/definitions/handlers.ResolveCostRequest'
+        type: array
+    required:
+    - requests
+    type: object
+  handlers.BatchResolveResponse:
+    properties:
+      errors:
+        description: Errors for specific requests (if any)
+        items:
+          $ref: '#/definitions/handlers.BatchError'
+        type: array
+      results:
+        description: Successful cost calculations
+        items:
+          $ref: '#/definitions/handlers.ResolveCostResponse'
+        type: array
+    type: object
+  handlers.ErrorResponse:
+    properties:
+      error:
+        example: invalid_request
+        type: string
+      message:
+        example: Missing required field
+        type: string
+    type: object
+  handlers.GCPSyncRequest:
+    properties:
+      regions:
+        items:
+          type: string
+        type: array
+    type: object
+  handlers.HealthResponse:
+    properties:
+      ingested_prices:
+        description: Total price records in database
+        example: 125000
+        type: integer
+      latest_version:
+        description: Latest pricing version date (YYYY-MM-DD)
+        example: "2024-01-15"
+        type: string
+      status:
+        description: '"healthy" or "unhealthy"'
+        example: healthy
+        type: string
+    type: object
+  handlers.MultiSyncResponse:
+    properties:
+      results:
+        items:
+          $ref: '#/definitions/handlers.SyncResponse'
+        type: array
+    type: object
+  handlers.ResolveCostRequest:
+    properties:
+      billing_model:
+        description: Pricing model
+        example: hourly
+        type: string
+      hours:
+        description: Usage hours (730 = full month)
+        example: 720
+        type: number
+      instance_type:
+        description: Specific SKU/instance type
+        example: t3.medium
+        type: string
+      os:
+        description: Operating system (linux, windows)
+        example: linux
+        type: string
+      provider:
+        description: Cloud provider (aws, gcp, azure)
+        example: aws
+        type: string
+      quantity:
+        description: Number of units
+        example: 3
+        type: integer
+      region:
+        description: Cloud region
+        example: us-east-1
+        type: string
+      resource_type:
+        description: Resource type within service
+        example: vm
+        type: string
+      service:
+        description: Service category
+        example: compute
+        type: string
+    required:
+    - billing_model
+    - hours
+    - instance_type
+    - os
+    - provider
+    - quantity
+    - region
+    - resource_type
+    - service
+    type: object
+  handlers.ResolveCostResponse:
+    properties:
+      cost_per_unit:
+        description: Total cost for one unit over hours
+        example: 29.952
+        type: number
+      currency:
+        description: Currency code
+        example: USD
+        type: string
+      effective_date:
+        description: Pricing effective date
+        example: "2024-01-15T00:00:00Z"
+        type: string
+      hours:
+        description: Usage hours
+        example: 720
+        type: number
+      instance_type:
+        description: Specific SKU
+        example: t3.medium
+        type: string
+      os:
+        description: Operating system
+        example: linux
+        type: string
+      provider:
+        description: Cloud provider
+        example: aws
+        type: string
+      quantity:
+        description: Number of units
+        example: 3
+        type: integer
+      region:
+        description: Cloud region
+        example: us-east-1
+        type: string
+      resource_type:
+        description: Resource type
+        example: vm
+        type: string
+      selection_logic:
+        description: How the price was selected
+        example: latest_effective_date
+        type: string
+      service:
+        description: Service category
+        example: compute
+        type: string
+      total_cost:
+        description: Total cost for all units (quantity × cost_per_unit)
+        example: 89.856
+        type: number
+      unit_price:
+        description: Price per unit per hour (USD)
+        example: 0.0416
+        type: number
+    type: object
+  handlers.SyncAllRequest:
+    properties:
+      aws_regions:
+        example:
+        - '["us-east-1"]'
+        items:
+          type: string
+        type: array
+      azure_regions:
+        example:
+        - '["eastus"]'
+        items:
+          type: string
+        type: array
+      gcp_regions:
+        example:
+        - '["us-central1"]'
+        items:
+          type: string
+        type: array
+    type: object
+  handlers.SyncAllResult:
+    properties:
+      aws:
+        type: string
+      azure:
+        type: string
+      gcp:
+        type: string
+    type: object
+  handlers.SyncResponse:
+    properties:
+      candidates_stored:
+        example: 1250
+        type: integer
+      duration:
+        example: 45s
+        type: string
+      message:
+        example: Sync completed successfully
+        type: string
+      provider:
+        example: aws
+        type: string
+      rejected:
+        example: 98750
+        type: integer
+      status:
+        example: success
+        type: string
+      version_id:
+        example: 40f61c03-ac82-4a74-a182-8bcdf027145a
+        type: string
+    type: object
+host: localhost:9090
+info:
+  contact:
+    email: support@cost-engine.io
+    name: API Support
+  description: |-
+    Multi-cloud pricing ingestion and cost resolution API for AWS, Azure, and GCP.
+
+    ## Sync Endpoints
+    All sync endpoints auto-discover regions when the `regions` field is omitted.
+    Region resolution priority: request body → {CLOUD}_REGIONS env var → provider API discovery.
+
+    ## Cost Resolution
+    Query resolved prices via POST /v1/cost/resolve after syncing pricing data.
+  license:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+  title: Cost Engine API
+  version: "2.0"
+paths:
+  /cost/resolve:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Resolves cost using Phase B selection logic (latest effectiveDate).
+        Now supports VMs, Serverless (Lambda/Functions), and Databases.
+
+        **Phase B (Resolution)**: Selects the best price from stored candidates:
+        1. Build CanonicalKey from request parameters
+        2. Query all matching PriceCandidates from database
+        3. Select candidate with latest effectiveDate (using selector.Select)
+        4. Compute total cost = unitPrice × hours × quantity
+
+        **Selection Logic**:
+        - ONLY uses latest effectiveDate
+        - Does NOT compare prices by value
+        - Deterministic and explainable
+
+        **Unsupported**:
+        - Spot instances
+        - Reserved instances
+        - Savings Plans
+      parameters:
+      - description: Cost resolution parameters
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/handlers.ResolveCostRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handlers.ResolveCostResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+      summary: Resolve cost for cloud resources
+      tags:
+      - cost
+  /cost/resolve/batch:
+    post:
+      consumes:
+      - application/json
+      description: Resolves costs for a list of resources in a single request.
+      parameters:
+      - description: List of cost resolution parameters
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/handlers.BatchResolveRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handlers.BatchResolveResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+      summary: Resolve costs for multiple cloud resources
+      tags:
+      - cost
+  /health:
+    get:
+      description: Returns API health status and latest pricing version info
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handlers.HealthResponse'
+        "503":
+          description: Service Unavailable
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+      summary: Health check
+      tags:
+      - health
+  /metadata/regions:
+    get:
+      description: Returns available regions for a specific cloud provider.
+      parameters:
+      - description: Cloud provider (aws, azure, gcp)
+        in: query
+        name: provider
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties: true
+            type: object
+      summary: List available regions
+      tags:
+      - metadata
+  /metadata/resources:
+    get:
+      description: Returns available resource types for a specific provider and service.
+      parameters:
+      - description: Cloud provider (aws, azure, gcp)
+        in: query
+        name: provider
+        required: true
+        type: string
+      - description: Service name (compute, cloudsql, etc.)
+        in: query
+        name: service
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties: true
+            type: object
+      summary: List available resource types
+      tags:
+      - metadata
+  /metadata/services:
+    get:
+      description: Returns available services for a specific cloud provider and optional
+        region.
+      parameters:
+      - description: Cloud provider (aws, azure, gcp)
+        in: query
+        name: provider
+        required: true
+        type: string
+      - description: Optional cloud region
+        in: query
+        name: region
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties: true
+            type: object
+      summary: List available services
+      tags:
+      - metadata
+  /sync/all:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Syncs pricing data for AWS, Azure, and GCP in parallel.
+        Each cloud syncs independently — one failure does not block the others.
+        Per-cloud regions are optional; omit for auto-discovery.
+      parameters:
+      - description: Per-cloud region overrides (all optional)
+        in: body
+        name: body
+        schema:
+          $ref: '#/definitions/handlers.SyncAllRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handlers.SyncAllResult'
+        "207":
+          description: Partial success — at least one cloud failed
+          schema:
+            $ref: '#/definitions/handlers.SyncAllResult'
+      summary: Sync all clouds
+      tags:
+      - sync
+  /sync/aws:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Fetches and ingests AWS pricing data for all supported services.
+
+        **Regions** (optional): when omitted, regions are auto-discovered from the AWS
+        pricing region index (`/offers/v1.0/aws/AmazonEC2/current/region_index.json`).
+        Override with the `AWS_REGIONS` environment variable or pass explicit regions in the body.
+
+        **Services**: controlled by `AWS_DISCOVERY_MODE` env var:
+        - `curated` (default): 48 production-ready services
+        - `dynamic`: auto-discover all services from AWS offer index
+        - `custom`: use `AWS_SERVICES` env var (comma-separated service codes)
+
+        **Performance**: uses per-region pricing endpoints (~8 MB) instead of the global
+        file (~1.5 GB) with automatic fallback for global-only services.
+      parameters:
+      - description: Regions to sync (omit to auto-discover all regions)
+        in: body
+        name: request
+        schema:
+          $ref: '#/definitions/handlers.AWSSyncRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handlers.MultiSyncResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+      summary: Sync AWS pricing data
+      tags:
+      - sync
+  /sync/azure:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Fetches and ingests Azure pricing data via the Retail Prices API.
+
+        **Regions** (optional): when omitted, all Azure regions are auto-discovered by querying
+        the Retail Prices API for a widely-available SKU and collecting unique `armRegionName` values.
+        Override with the `AZURE_REGIONS` environment variable or pass explicit regions in the body.
+
+        Handles pagination automatically — all pages are consumed per region.
+      parameters:
+      - description: Regions to sync (omit to auto-discover all regions)
+        in: body
+        name: request
+        schema:
+          $ref: '#/definitions/handlers.AzureSyncRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handlers.MultiSyncResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+      summary: Sync Azure pricing data
+      tags:
+      - sync
+  /sync/gcp:
+    post:
+      consumes:
+      - application/json
+      description: |-
+        Fetches and ingests GCP pricing data from the Cloud Billing API.
+        Requires the `GCP_API_KEY` environment variable (Cloud Billing API access).
+
+        **Regions** (optional): when omitted, all GCP regions are auto-discovered by paginating
+        Compute Engine SKUs from the Cloud Billing API and collecting unique `serviceRegions`.
+        Override with the `GCP_REGIONS` environment variable or pass explicit regions in the body.
+
+        **Services**: controlled by `GCP_DISCOVERY_MODE` env var:
+        - `curated` (default): ComputeEngine, CloudSQL, BigQuery, CloudFunctions
+        - `dynamic`: auto-discover all services via Cloud Billing API
+        - `custom`: use `GCP_SERVICES` env var (comma-separated)
+      parameters:
+      - description: Regions to sync (omit to auto-discover all regions)
+        in: body
+        name: request
+        schema:
+          $ref: '#/definitions/handlers.GCPSyncRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handlers.MultiSyncResponse'
+        "400":
+          description: missing_api_key
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handlers.ErrorResponse'
+      summary: Sync GCP pricing data
+      tags:
+      - sync
+  /sync/status:
+    get:
+      description: Returns the recent ingestion history including status, duration,
+        and processed rows.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties: true
+            type: object
+        "500":
+          description: Internal Server Error
+          schema:
+            additionalProperties: true
+            type: object
+      summary: Get sync status history
+      tags:
+      - sync
+swagger: "2.0"
